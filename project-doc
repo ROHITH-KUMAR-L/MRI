@@ -43,7 +43,149 @@ Deploy the complete framework through an interactive Streamlit application.
 Evaluate the model using subject-wise Stratified Group K-Fold Cross Validation.
 Dataset
 Dataset
+Updated Dataset Description
+Dataset
 
+The proposed framework utilizes a publicly available Resting-State EEG Dataset containing recordings from subjects diagnosed with Alzheimer's Disease (AD), Frontotemporal Dementia (FTD), and Cognitively Normal (CN) individuals. The dataset follows the Brain Imaging Data Structure (BIDS) standard, enabling systematic organization of EEG recordings and associated participant metadata.
+
+The EEG recordings are stored within the derivatives/ directory as preprocessed EEGLAB .set files. These files have already undergone artifact removal and signal preprocessing by the dataset authors, making them suitable for subsequent deep learning analysis.
+
+Each subject is associated with demographic and diagnostic information stored in participants.tsv, which is used to generate class labels during training.
+
+Dataset Structure
+Dataset/
+
+├── participants.tsv
+├── dataset_description.json
+├── README
+│
+├── derivatives/
+│   ├── sub-001/
+│   │    └── eeg/
+│   │         └── sub-001_task-eyesclosed_eeg.set
+│   │
+│   ├── sub-002/
+│   │    └── eeg/
+│   │         └── sub-002_task-eyesclosed_eeg.set
+│   │
+│   ├── ...
+│   │
+│   └── sub-088/
+EEG Specifications
+Recording Format: EEGLAB (.set)
+EEG Channels: 19
+Electrode Placement: International 10–20 System
+Sampling Frequency: 500 Hz
+Recording Duration: Approximately 10 minutes per subject
+Recording Condition: Resting State (Eyes Closed)
+Data Organization: BIDS Standard
+Label Generation Strategy
+
+Unlike conventional image datasets, the EEG recordings themselves do not contain class labels. The diagnostic information is obtained from the participants.tsv file.
+
+Each participant is assigned to one of three diagnostic groups through the Group column.
+
+Group Code	Diagnosis
+A	Alzheimer's Disease (AD)
+F	Frontotemporal Dementia (FTD)
+C	Cognitively Normal (CN)
+
+During preprocessing, the framework automatically reads participants.tsv, matches each subject identifier with its corresponding EEG recording located inside the derivatives/ directory, and assigns the appropriate disease label.
+
+For example:
+
+EEG File	Label from participants.tsv
+sub-001_task-eyesclosed_eeg.set	A
+sub-002_task-eyesclosed_eeg.set	C
+sub-003_task-eyesclosed_eeg.set	F
+Updated Phase 1 – Data Acquisition
+
+The framework begins by scanning the derivatives/ directory and automatically locating every EEG recording stored as an EEGLAB .set file.
+
+For each EEG recording:
+
+Read the EEG signal using MNE-Python.
+Extract the subject identifier from the filename.
+Search the corresponding participant in participants.tsv.
+Retrieve the diagnostic group (A, F, or C).
+Associate the EEG recording with its disease label.
+Store the subject ID and diagnosis for subsequent window segmentation and model training.
+
+This automatic mapping ensures every EEG segment inherits the correct diagnostic label while preventing manual labeling errors.
+
+Updated Window Segmentation Phase
+
+Each EEG recording is divided into fixed-length windows (e.g., 5 seconds).
+
+Every generated window inherits the disease label of its parent subject.
+
+For example:
+
+participants.tsv
+
+sub-001 → A
+
+↓
+
+sub-001_task-eyesclosed_eeg.set
+
+↓
+
+Window 1 → A
+
+Window 2 → A
+
+Window 3 → A
+
+...
+
+Window N → A
+
+Similarly,
+
+participants.tsv
+
+sub-020 → C
+
+↓
+
+sub-020_task-eyesclosed_eeg.set
+
+↓
+
+Window 1 → C
+
+Window 2 → C
+
+...
+
+Window N → C
+
+This process generates thousands of labeled EEG segments while preserving the correct subject-level diagnosis.
+
+Updated Validation Strategy
+
+Since multiple EEG windows originate from the same participant, subject-level integrity is maintained throughout the training process.
+
+The subject identifier extracted from the filename (sub-001, sub-002, etc.) is used as the grouping variable for Stratified Group K-Fold Cross Validation.
+
+This guarantees that all EEG windows from a single subject remain within the same fold, completely preventing information leakage between training and validation datasets.
+
+One correction to the project description
+
+Earlier, we assumed the recordings were 13 minutes long. From the data you loaded, they're approximately 600 seconds (10 minutes):
+
+19 channels
+500 Hz
+299900 samples
+≈ 599.8 seconds
+
+So everywhere in your documentation, update:
+
+❌ "Approximately 13 minutes per subject"
+✅ "Approximately 10 minutes per subject"
+
+This updated description now matches the dataset you've actually downloaded and the pipeline you've verified experimentally.
 Resting-State EEG Recordings
 
 Number of Subjects
