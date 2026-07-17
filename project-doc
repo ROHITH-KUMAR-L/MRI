@@ -1,0 +1,308 @@
+Project Title
+Explainable Hybrid Deep Learning Framework for Alzheimer's Disease and Frontotemporal Dementia Classification Using Resting-State EEG Signals
+Project Overview
+
+Alzheimer's Disease (AD) and Frontotemporal Dementia (FTD) are progressive neurodegenerative disorders that significantly impair cognitive function, memory, language, and daily living activities. Early and accurate diagnosis is essential for timely medical intervention, improved patient care, and slowing disease progression. Conventional diagnosis relies on neurological examinations, cognitive assessments, and expensive imaging techniques such as MRI or PET scans, which are time-consuming and may not always be readily accessible.
+
+Electroencephalography (EEG) offers a non-invasive, low-cost, and real-time alternative for analyzing brain activity. However, manual interpretation of EEG recordings is challenging due to their complex temporal dynamics and susceptibility to noise and artifacts.
+
+This project proposes an Explainable Hybrid Deep Learning Framework for automatic classification of resting-state EEG recordings into three neurological conditions:
+
+Alzheimer's Disease (AD)
+Frontotemporal Dementia (FTD)
+Cognitively Normal (CN)
+
+The proposed framework begins by loading raw EEG recordings in EEGLAB (.set) format using MNE-Python. The signals undergo preprocessing, including filtering, normalization, and artifact removal, followed by segmentation into fixed-length windows. Each EEG segment is transformed into a high-resolution Continuous Wavelet Transform (CWT) Scalogram, which preserves both temporal and frequency information.
+
+The generated scalograms are processed using EfficientNet-B3, a state-of-the-art transfer learning architecture that extracts discriminative spatial features from time-frequency representations. To enhance feature learning, the model integrates the Convolutional Block Attention Module (CBAM), enabling the network to focus on disease-relevant EEG regions while suppressing redundant information.
+
+The extracted features are subsequently refined using a lightweight Transformer Encoder, which captures long-range contextual dependencies among EEG feature representations. This hybrid CNN-Transformer architecture combines powerful local feature extraction with global contextual learning, improving the discrimination between Alzheimer's Disease, Frontotemporal Dementia, and healthy subjects.
+
+To improve clinical trust and transparency, Grad-CAM is incorporated to generate visual explanations highlighting the time-frequency regions responsible for the model's predictions. The complete framework is deployed as an interactive Streamlit web application, allowing clinicians to upload EEG recordings and receive disease predictions, confidence scores, and explainable visualizations.
+
+To ensure reliable evaluation despite the limited dataset size, the framework employs subject-wise Stratified Group K-Fold Cross Validation, preventing information leakage while providing a robust estimate of real-world performance.
+
+The proposed system integrates advanced signal processing, transfer learning, attention mechanisms, transformer-based feature learning, explainable AI, and clinical deployment, providing a comprehensive computer-aided diagnostic framework for early neurological disease detection.
+
+Problem Statement
+
+Early diagnosis of Alzheimer's Disease and Frontotemporal Dementia using EEG recordings remains a challenging task due to the complexity, non-stationary nature, and high dimensionality of EEG signals. Manual interpretation requires experienced neurologists and is susceptible to subjective variability. Furthermore, conventional machine learning approaches often rely on handcrafted features that fail to capture complex temporal and spectral patterns.
+
+There is a need for an automated, highly accurate, and explainable deep learning framework capable of learning discriminative EEG representations while providing interpretable predictions that can assist clinicians in neurological diagnosis.
+
+Objectives
+Develop an automated EEG-based neurological disease classification system.
+Classify EEG recordings into Alzheimer's Disease, Frontotemporal Dementia, and Cognitively Normal categories.
+Transform EEG signals into informative time-frequency representations using Continuous Wavelet Transform.
+Utilize EfficientNet-B3 transfer learning for robust feature extraction.
+Integrate CBAM attention mechanism to improve feature localization.
+Employ a Transformer Encoder for modeling long-range EEG dependencies.
+Generate explainable predictions using Grad-CAM.
+Provide prediction confidence scores.
+Deploy the complete framework through an interactive Streamlit application.
+Evaluate the model using subject-wise Stratified Group K-Fold Cross Validation.
+Dataset
+Dataset
+
+Resting-State EEG Recordings
+
+Number of Subjects
+
+88 Subjects
+
+Disease Categories
+Alzheimer's Disease (AD) – 36 Subjects
+Frontotemporal Dementia (FTD) – 23 Subjects
+Cognitively Normal (CN) – 29 Subjects
+EEG Specifications
+Recording Device: Nihon Kohden EEG 2100
+Channels: 19 EEG Channels
+Sampling Rate: 500 Hz
+Recording Duration: Approximately 13 minutes per subject
+Recording Condition: Eyes Closed Resting State
+Proposed Workflow
+Raw EEG (.set)
+
+↓
+
+MNE-Python Loading
+
+↓
+
+Signal Preprocessing
+
+↓
+
+Window Segmentation
+
+↓
+
+Continuous Wavelet Transform (CWT)
+
+↓
+
+RGB Scalogram Generation
+
+↓
+
+EfficientNet-B3
+
+↓
+
+CBAM Attention Module
+
+↓
+
+Transformer Encoder
+
+↓
+
+Global Average Pooling
+
+↓
+
+Dropout
+
+↓
+
+Fully Connected Layer
+
+↓
+
+Softmax Classification
+
+↓
+
+Prediction
+
+├── Confidence Score
+├── Grad-CAM Heatmap
+└── Streamlit Dashboard
+Detailed Methodology
+Phase 1 – EEG Signal Acquisition
+
+Load EEG recordings using MNE-Python from EEGLAB (.set) files.
+
+Phase 2 – Signal Preprocessing
+
+The preprocessing pipeline includes:
+
+Band-pass Filtering (0.5–45 Hz)
+Baseline Correction
+Channel Normalization
+Artifact Removal
+Signal Standardization
+Phase 3 – Window Segmentation
+
+Each EEG recording is segmented into fixed-length windows (5–10 seconds).
+
+This increases the number of training samples while preserving the temporal characteristics of the signal.
+
+Phase 4 – Time-Frequency Representation
+
+Each EEG window is converted into a Continuous Wavelet Transform (CWT) Scalogram.
+
+Advantages:
+
+Preserves temporal information
+Preserves frequency information
+Better representation of non-stationary EEG signals
+Compatible with transfer learning models
+Phase 5 – Feature Extraction
+
+Scalograms are processed using EfficientNet-B3.
+
+Benefits:
+
+Pretrained ImageNet weights
+Efficient feature extraction
+Reduced training time
+Strong transfer learning capability
+Phase 6 – Attention Module
+
+The extracted feature maps pass through the Convolutional Block Attention Module (CBAM).
+
+CBAM consists of:
+
+Channel Attention
+
+Learns which feature maps are important.
+
+Spatial Attention
+
+Learns which regions of the EEG scalogram contain disease-related information.
+
+Phase 7 – Transformer Encoder
+
+The refined CNN features are passed to a lightweight Transformer Encoder.
+
+Advantages:
+
+Captures long-range feature dependencies
+Models global EEG relationships
+Improves discrimination among neurological disorders
+Phase 8 – Classification
+
+The feature representation is classified using:
+
+Global Average Pooling
+Dropout
+Fully Connected Layer
+Softmax Activation
+
+Output Classes:
+
+Alzheimer's Disease
+Frontotemporal Dementia
+Cognitively Normal
+Phase 9 – Explainable AI
+
+Grad-CAM generates attention heatmaps highlighting the EEG time-frequency regions responsible for each prediction.
+
+The visual explanations improve transparency and clinician confidence.
+
+Phase 10 – Clinical Deployment
+
+A Streamlit web application provides:
+
+EEG Upload
+Disease Prediction
+Confidence Score
+Grad-CAM Visualization
+Downloadable Diagnostic Report
+Validation Strategy
+
+Since the dataset does not provide predefined training and testing partitions, a robust validation strategy is employed.
+
+Subject-wise Data Splitting
+
+Each subject is treated as a single independent entity.
+
+All EEG windows generated from one subject remain in the same dataset partition.
+
+No subject appears simultaneously in training, validation, or testing.
+
+This completely eliminates subject-level information leakage.
+
+Stratified Group K-Fold Cross Validation
+
+The framework employs 5-Fold Stratified Group K-Fold Cross Validation.
+
+This strategy:
+
+Preserves class distribution across folds.
+Ensures subject-level separation.
+Uses every subject for validation exactly once.
+Produces a robust estimate of model performance.
+
+Each iteration consists of:
+
+4 folds for training
+1 fold for validation
+
+The final validation performance is reported as the average across all five folds.
+
+Independent Subject-Level Test Set
+
+Before cross-validation, subjects are divided into:
+
+Dataset	Percentage
+Training + Validation	80%
+Independent Test	20%
+
+The independent test set remains completely unseen until final evaluation.
+
+This provides an unbiased estimate of real-world performance.
+
+Early Stopping
+
+Training is monitored using validation loss.
+
+The model with the lowest validation loss is automatically selected, reducing overfitting.
+
+Technologies Used
+Programming
+Python
+Signal Processing
+MNE-Python
+SciPy
+NumPy
+Deep Learning
+PyTorch
+Torchvision
+Feature Representation
+Continuous Wavelet Transform (CWT)
+Backbone Network
+EfficientNet-B3
+Attention
+CBAM
+Sequence Modeling
+Transformer Encoder
+Explainability
+Grad-CAM
+Visualization
+Matplotlib
+Plotly
+Deployment
+Streamlit
+Hardware
+CUDA GPU Acceleration
+Performance Metrics
+Accuracy
+Precision
+Recall
+F1-Score
+ROC-AUC Score
+Confusion Matrix
+Matthews Correlation Coefficient (MCC)
+Cohen's Kappa Score
+Key Features
+EEG-based neurological disease classification.
+Hybrid CNN-Transformer architecture.
+Continuous Wavelet Transform for time-frequency analysis.
+EfficientNet-B3 transfer learning.
+CBAM attention mechanism.
+Explainable AI using Grad-CAM.
+Confidence score generation.
+Subject-wise Stratified Group K-Fold Cross Validation.
+Interactive Streamlit deployment.
