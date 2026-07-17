@@ -306,3 +306,19 @@ Explainable AI using Grad-CAM.
 Confidence score generation.
 Subject-wise Stratified Group K-Fold Cross Validation.
 Interactive Streamlit deployment.
+
+
+Suggested Training Enhancements
+
+To maximize accuracy, incorporate:
+
+Subject-wise Stratified Group K-Fold Cross Validation.
+Continuous Wavelet Transform (CWT) for richer time-frequency representations.
+EfficientNet-B3 pretrained on ImageNet.
+CBAM for channel and spatial attention.
+Lightweight Transformer Encoder for global feature modeling.
+AdamW optimizer with Cosine Annealing learning-rate scheduling.
+Automatic Mixed Precision (AMP) for faster and more stable training.
+Label smoothing (e.g., 0.1) to improve generalization.
+Early stopping based on validation loss.
+Test-Time Augmentation (TTA) during inference for more robust predictions.
