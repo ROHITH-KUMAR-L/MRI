@@ -52,25 +52,31 @@ The EEG recordings are stored within the derivatives/ directory as preprocessed 
 
 Each subject is associated with demographic and diagnostic information stored in participants.tsv, which is used to generate class labels during training.
 
-Dataset Structure
-Dataset/
+EEG_Alzheimer_Project/
 
-├── participants.tsv
-├── dataset_description.json
-├── README
 │
-├── derivatives/
-│   ├── sub-001/
-│   │    └── eeg/
-│   │         └── sub-001_task-eyesclosed_eeg.set
-│   │
-│   ├── sub-002/
-│   │    └── eeg/
-│   │         └── sub-002_task-eyesclosed_eeg.set
-│   │
-│   ├── ...
-│   │
-│   └── sub-088/
+├── dataset/
+│   ├── derivatives/
+│   ├── participants.tsv
+│   └── dataset_description.json
+│
+├── preprocessing/
+│
+├── metadata/
+│
+├── scalograms/
+│
+├── models/
+│
+├── training/
+│
+├── evaluation/
+│
+├── explainability/
+│
+├── app/
+│
+└── outputs/
 EEG Specifications
 Recording Format: EEGLAB (.set)
 EEG Channels: 19
