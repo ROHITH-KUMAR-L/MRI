@@ -1,0 +1,519 @@
+Implementation Plan - Alzheimer's Disease Classification from Resting-State EEG
+Problem Statement
+Build a deep learning framework to classify Alzheimer's Disease (AD), Frontotemporal Dementia (FTD), and Cognitively Normal (CN) subjects using resting-state EEG recordings converted to CWT scalogram images, with a hybrid EfficientNet-B3 + CBAM + Transformer architecture and deployable Streamlit web interface.
+
+Requirements Summary
+Dataset: 88 subjects (36 AD, 29 CN, 23 FTD) with 19-channel EEG recordings
+Hardware: RTX 3050 6GB VRAM with CUDA, conda environment myenv
+Architecture: Full hybrid (EfficientNet-B3 + CBAM + Transformer) with ImageNet pre-trained weights
+Class Imbalance: Both class-weighted loss + data augmentation
+Evaluation: Hold-out validation for development + 5-fold stratified CV for final evaluation
+Scalograms: Pre-computed and saved as image files
+Deployment: Hugging Face Spaces
+Tracking: Fixed seeds for reproducibility
+Background & Technical Considerations
+Hardware Constraints (RTX 3050 6GB):
+
+EfficientNet-B3 input: 224×224×3 - manageable
+Mixed precision training (AMP) essential for memory efficiency
+Batch size: 16-32 recommended (will test in Task 2)
+Gradient accumulation if needed for larger effective batch sizes
+Class Distribution:
+
+AD: 36 subjects → ~4,320 windows
+CN: 29 subjects → ~3,480 windows
+FTD: 23 subjects → ~2,760 windows
+Weights: AD: 1.0, CN: 1.24, FTD: 1.57
+Data Pipeline:
+
+EEG files: .set format (EEGLAB-compatible) in derivatives/sub-XXX/eeg/
+Labels: participants.tsv with columns: participant_id, Gender, Age, Group, MMSE
+Proposed Solution Architecture
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        COMPLETE DATA PIPELINE                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  1. EEG Loading (MNE-Python)                                                 │
+│     └── Load .set files → Raw objects (19 channels)                          │
+│                                                                              │
+│  2. Preprocessing                                                            │
+│     └── Bandpass 0.5-45Hz → Artifact rejection → Segmentation (5s windows)   │
+│                                                                              │
+│  3. CWT Scalogram Generation                                                  │
+│     └── Morlet wavelet → 224×224 RGB image per window                        │
+│                                                                              │
+│  4. Dataset Split                                                            │
+│     └── Hold-out: 80/20 AND 5-fold Stratified CV                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     HYBRID MODEL ARCHITECTURE                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│   Input: Scalogram (224×224×3)                                               │
+│              │                                                               │
+│              ▼                                                               │
+│   ┌─────────────────────────────────────┐                                    │
+│   │   EfficientNet-B3 Backbone           │                                    │
+│   │   (ImageNet Pre-trained)             │                                    │
+│   │   → Feature maps: (N, 1536, 7, 7)    │                                    │
+│   └─────────────────────────────────────┘                                    │
+│              │                                                               │
+│              ▼                                                               │
+│   ┌─────────────────────────────────────┐                                    │
+│   │   CBAM Attention Module              │                                    │
+│   │   (Channel + Spatial Attention)      │                                    │
+│   │   → Refined features: (N, 1536, 7,7) │                                    │
+│   └─────────────────────────────────────┘                                    │
+│              │                                                               │
+│              ▼                                                               │
+│   ┌─────────────────────────────────────┐                                    │
+│   │   Patch Embedding + Positional Enc.  │                                    │
+│   │   → Sequence: (N, 49, 1536)          │                                    │
+│   └─────────────────────────────────────┘                                    │
+│              │                                                               │
+│              ▼                                                               │
+│   ┌─────────────────────────────────────┐                                    │
+│   │   Transformer Encoder (4 layers)     │                                    │
+│   │   (Multi-head Self-Attention)        │                                    │
+│   │   → Output: (N, 49, 1536)            │                                    │
+│   └─────────────────────────────────────┘                                    │
+│              │                                                               │
+│              ▼                                                               │
+│   ┌─────────────────────────────────────┐                                    │
+│   │   Classification Head                │                                    │
+│   │   (Global AvgPool → FC → Softmax)    │                                    │
+│   │   → Output: (N, 3)                   │                                    │
+│   └─────────────────────────────────────┘                                    │
+│                                                                              │
+│   Output: Probabilities [AD, FTD, CN]                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+Project Structure
+
+/home/rohith/Documents/MRI/
+├── dataset/
+│   ├── participants.tsv
+│   └── derivatives/
+│       └── sub-XXX/
+│           └── eeg/
+│               └── sub-XXX_eeg.set
+├── src/
+│   ├── __init__.py
+│   ├── config.py              # Configuration & hyperparameters
+│   ├── data/
+│   │   ├── __init__.py
+│   │   ├── eeg_loader.py      # EEG loading utilities
+│   │   ├── preprocessing.py   # Preprocessing pipeline
+│   │   ├── scalogram.py       # CWT scalogram generation
+│   │   ├── dataset.py         # PyTorch Dataset class
+│   │   └── augmentation.py    # Data augmentation transforms
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── efficientnet_cbam.py    # CBAM module
+│   │   ├── transformer.py          # Transformer encoder
+│   │   └── hybrid_model.py         # Complete hybrid model
+│   ├── training/
+│   │   ├── __init__.py
+│   │   ├── trainer.py         # Training loop with AMP
+│   │   ├── losses.py          # Weighted loss functions
+│   │   └── metrics.py         # Evaluation metrics
+│   ├── evaluation/
+│   │   ├── __init__.py
+│   │   ├── evaluate.py        # Evaluation scripts
+│   │   └── gradcam.py         # Grad-CAM visualization
+│   └── utils/
+│       ├── __init__.py
+│       ├── seed.py            # Reproducibility utilities
+│       ├── logging.py         # Logging configuration
+│       └── visualization.py   # Plotting utilities
+├── scripts/
+│   ├── preprocess_data.py     # Run preprocessing pipeline
+│   ├── generate_scalograms.py # Generate and save scalograms
+│   ├── train.py               # Training script
+│   ├── evaluate.py            # Evaluation script
+│   └── cross_validation.py   # 5-fold CV script
+├── app/
+│   ├── app.py                 # Streamlit application
+│   ├── model_loader.py        # Model loading utilities
+│   └── requirements.txt       # Streamlit dependencies
+├── outputs/
+│   ├── scalograms/            # Pre-computed scalogram images
+│   ├── checkpoints/           # Model checkpoints
+│   ├── logs/                  # Training logs
+│   └── results/               # Evaluation results
+├── notebooks/
+│   └── exploratory_analysis.ipynb
+├── requirements.txt           # Python dependencies
+├── setup.py                   # Package setup
+└── README.md
+Task Breakdown
+Task 1: Project Setup and Environment Configuration
+
+Objective: Set up the project structure, install dependencies, and configure the development environment
+Implementation:
+Create directory structure as outlined above
+Create requirements.txt with pinned versions for: PyTorch, torchvision, timm, MNE, numpy, pandas, scipy, scikit-learn, matplotlib, seaborn, streamlit, grad-cam, tqdm, Pillow
+Create src/config.py with all hyperparameters, paths, and device configuration
+Create src/utils/seed.py with reproducibility functions (fix random seeds for torch, numpy, random)
+Create src/utils/logging.py for consistent logging across modules
+Test: Import all packages successfully in myenv environment, verify CUDA is available with torch.cuda.is_available()
+Demo: Run a simple CUDA test showing GPU detection and memory info
+Task 2: EEG Data Loading and Validation
+
+Objective: Create robust EEG data loading utilities that parse the dataset and validate integrity
+Implementation:
+Create src/data/eeg_loader.py:
+load_participants_tsv() - Load and parse participant metadata
+get_subject_paths() - Get paths to all EEG files for each subject
+load_eeg_data(subject_id) - Load .set file using MNE, return Raw object
+validate_dataset() - Check all 88 subjects have valid EEG files
+Create scripts/preprocess_data.py to run validation
+Add detailed logging for each loading step
+Test:
+Unit test for load_participants_tsv() checking correct parsing of 88 subjects
+Unit test for group distribution (36 AD, 29 CN, 23 FTD)
+Integration test loading first 3 subjects' EEG data
+Demo: Script output showing all 88 subjects validated with their metadata (age, gender, MMSE, group)
+Task 3: EEG Preprocessing Pipeline
+
+Objective: Implement complete EEG preprocessing following the workflow specification
+Implementation:
+Create src/data/preprocessing.py:
+bandpass_filter(raw, l_freq=0.5, h_freq=45.0) - Apply bandpass filter
+apply_notch_filter(raw, freqs=50) - Remove power line noise
+segment_eeg(raw, window_size=5.0, overlap=0.0) - Segment into 5s windows
+preprocess_pipeline(raw) - Chain all preprocessing steps
+Create src/data/augmentation.py:
+add_gaussian_noise(segment, snr_db) - Noise injection augmentation
+time_warping(segment, warp_factor) - Time warping augmentation
+channel_dropout(segment, drop_prob) - Random channel masking
+compose_augmentations() - Combine augmentations for minority classes
+Test:
+Unit tests for each preprocessing function
+Test segmentation produces correct number of windows (~120 per subject)
+Verify augmented data shapes remain consistent
+Demo: Process one subject showing before/after spectrograms, augmentation examples
+Task 4: CWT Scalogram Generation
+
+Objective: Convert preprocessed EEG segments into CWT scalogram images
+Implementation:
+Create src/data/scalogram.py:
+compute_cwt(segment, frequencies, wavelet='morlet') - Compute continuous wavelet transform
+normalize_scalogram(scalogram) - Normalize to 0-255 range
+scalogram_to_rgb(scalogram) - Convert to 3-channel RGB using colormaps
+save_scalogram(image, path) - Save as PNG file
+process_segment_to_scalogram(segment) - Complete pipeline for one segment
+Create scripts/generate_scalograms.py:
+Iterate through all subjects and segments
+Save scalograms to outputs/scalograms/{group}/{subject_id}/window_XXX.png
+Create metadata CSV mapping scalogram paths to labels
+Use multiprocessing for parallel scalogram generation
+Test:
+Unit test for CWT computation with known signal
+Verify output image size is 224×224×3
+Test batch processing on 5 subjects
+Demo: Generate and visualize scalograms for one AD, one FTD, one CN subject side-by-side
+Task 5: PyTorch Dataset and DataLoader
+
+Objective: Create efficient PyTorch Dataset class with data loading and transforms
+Implementation:
+Create src/data/dataset.py:
+EEGScalogramDataset class:
+__init__(self, scalogram_dir, metadata_csv, transform=None, augment=False)
+__len__() - Return total number of samples
+__getitem__(idx) - Load image, apply transforms, return (image, label)
+get_class_weights(dataset) - Calculate class weights for weighted loss
+create_dataloaders(dataset, batch_size, val_split=0.2) - Create train/val loaders
+Implement transforms in src/data/augmentation.py:
+Training transforms: RandomHorizontalFlip, RandomRotation(15), ColorJitter, Normalize
+Validation transforms: Resize, Normalize
+Use weighted_random_sampler for balanced batch sampling
+Test:
+Unit test for dataset length and indexing
+Test DataLoader with batch_size=16 on RTX 3050 (check memory usage)
+Verify class weights calculation
+Demo: Show batch of 16 scalograms with their labels, print class weights
+Task 6: CBAM Attention Module
+
+Objective: Implement the Convolutional Block Attention Module (CBAM)
+Implementation:
+Create src/models/efficientnet_cbam.py:
+ChannelAttention(in_channels, reduction_ratio=16) class:
+Global average and max pooling
+Shared MLP for channel-wise attention
+SpatialAttention(kernel_size=7) class:
+Channel-wise average and max pooling
+Convolution for spatial attention map
+CBAM(in_channels, reduction_ratio=16) class:
+Sequential application: ChannelAttention → SpatialAttention
+Residual connection option
+Create unit tests to verify attention mechanism:
+Test with dummy tensor (batch=2, channels=1536, height=7, width=7)
+Verify output shape matches input shape
+Check attention weights sum to 1 in channel dimension
+Test:
+Unit tests for each component
+Forward pass test with EfficientNet-B3 feature shape
+Demo: Visualize attention maps on a sample feature tensor
+Task 7: Transformer Encoder Module
+
+Objective: Implement the Transformer encoder for capturing global dependencies
+Implementation:
+Create src/models/transformer.py:
+PatchEmbedding(in_channels, embed_dim, patch_size) class:
+Convert feature maps to patch embeddings
+Add learnable positional embeddings
+MultiHeadSelfAttention(embed_dim, num_heads, dropout) class:
+Standard multi-head self-attention
+Scaled dot-product attention
+TransformerBlock(embed_dim, num_heads, mlp_ratio, dropout) class:
+LayerNorm → MHSA → Residual
+LayerNorm → MLP → Residual
+TransformerEncoder(embed_dim, num_heads, num_layers, dropout) class:
+Stack of TransformerBlock layers
+Configuration:
+embed_dim=1536 (from EfficientNet-B3 features)
+num_heads=12, num_layers=4, mlp_ratio=4, dropout=0.1
+Test:
+Unit test for patch embedding shape transformation
+Test attention output dimensions
+Verify encoder output matches input shape
+Demo: Run forward pass with sample features, show attention patterns
+Task 8: Hybrid Model Architecture
+
+Objective: Assemble the complete EfficientNet-B3 + CBAM + Transformer model
+Implementation:
+Create src/models/hybrid_model.py:
+AlzheimerNet class:
+__init__(num_classes=3, pretrained=True):
+Load EfficientNet-B3 with ImageNet weights (using timm)
+Remove classification head, keep feature extractor
+Initialize CBAM module
+Initialize Transformer encoder
+Classification head: GlobalAvgPool → Dropout(0.5) → Linear(1536, num_classes)
+forward(x):
+Extract features from EfficientNet-B3
+Apply CBAM attention
+Reshape to sequence
+Apply Transformer encoder
+Global average pooling
+Classification head
+get_attention_maps(x) - Return intermediate attention maps for visualization
+Create src/models/__init__.py to export all models
+Test:
+Unit test for forward pass with dummy input (batch=4, 224, 224, 3)
+Verify output shape is (batch, 3)
+Test with and without pretrained weights
+Demo: Print model summary with layer-wise parameter counts, run inference on sample batch
+Task 9: Training Pipeline with Mixed Precision
+
+Objective: Create robust training pipeline optimized for RTX 3050 with AMP
+Implementation:
+Create src/training/losses.py:
+get_weighted_loss(class_weights) - Return weighted CrossEntropyLoss
+LabelSmoothingLoss(classes, smoothing=0.1) - Optional label smoothing
+Create src/training/metrics.py:
+compute_metrics(predictions, labels) - Return accuracy, per-class accuracy
+confusion_matrix(predictions, labels) - Compute confusion matrix
+Create src/training/trainer.py:
+Trainer class:
+__init__(model, train_loader, val_loader, criterion, optimizer, scheduler, device, use_amp=True)
+train_epoch() - One training epoch with gradient accumulation
+validate() - Validation loop
+train(num_epochs) - Main training loop with checkpointing
+save_checkpoint(path) and load_checkpoint(path)
+Implement gradient accumulation for effective larger batch sizes
+Use torch.cuda.amp.autocast() and GradScaler for mixed precision
+Create scripts/train.py:
+Argument parser for hyperparameters
+Load dataset, create dataloaders
+Initialize model, optimizer (AdamW), scheduler (CosineAnnealingLR)
+Run training with early stopping
+Test:
+Test training loop for 2 epochs on small subset
+Verify AMP reduces memory usage vs FP32
+Check checkpoint save/load functionality
+Demo: Train for 5 epochs on subset, show loss curves and memory usage
+Task 10: Model Training with Hold-out Validation
+
+Objective: Train the complete model with 80/20 hold-out validation split
+Implementation:
+Update scripts/train.py:
+Add stratified train/val split (80/20)
+Implement class-weighted loss with augmentation
+Add learning rate warmup (5 epochs)
+Implement early stopping (patience=15)
+Save best model based on validation accuracy
+Hyperparameters for RTX 3050:
+batch_size=16 (with gradient accumulation × 2 for effective 32)
+learning_rate=1e-4
+weight_decay=0.01
+num_epochs=100
+num_workers=4
+Logging:
+Save training logs to outputs/logs/
+Log epoch-wise metrics (loss, accuracy, per-class metrics)
+Test:
+Run full training for 10 epochs as smoke test
+Verify model checkpoints are saved correctly
+Check validation metrics are computed correctly
+Demo: Training output showing loss curves, confusion matrix, and best validation accuracy
+Task 11: Evaluation and Metrics
+
+Objective: Comprehensive evaluation with multiple metrics and visualization
+Implementation:
+Create src/evaluation/evaluate.py:
+evaluate_model(model, test_loader, device) - Return all metrics
+compute_per_class_metrics(predictions, labels) - Precision, recall, F1 per class
+plot_confusion_matrix(cm, class_names) - Save confusion matrix plot
+plot_roc_curves(model, test_loader, device) - ROC curves for each class
+generate_classification_report(predictions, labels) - Detailed report
+Create scripts/evaluate.py:
+Load best model checkpoint
+Run evaluation on test set
+Save all metrics and plots to outputs/results/
+Metrics to compute:
+Overall accuracy
+Per-class precision, recall, F1-score
+Confusion matrix
+ROC-AUC (one-vs-rest for each class)
+Cohen's Kappa
+Test:
+Unit tests for each metric function
+Test with known predictions to verify metric calculations
+Demo: Generate complete evaluation report with all metrics and visualizations
+Task 12: Grad-CAM Explainability
+
+Objective: Implement Grad-CAM visualization for model interpretability
+Implementation:
+Create src/evaluation/gradcam.py:
+GradCAM(model, target_layer) class:
+Register forward and backward hooks on target layer (last EfficientNet block)
+generate_cam(input_image, target_class) - Generate attention heatmap
+overlay_cam_on_image(image, cam, alpha=0.4) - Overlay heatmap on scalogram
+generate_explanations(model, sample_loader, device, num_samples=10):
+Generate Grad-CAM for multiple samples per class
+Save original scalogram, heatmap, and overlay
+Integrate with evaluation script:
+Generate explanations for correctly classified and misclassified samples
+Save to outputs/results/explanations/
+Create visualization showing:
+Original scalogram
+Grad-CAM heatmap
+Overlay highlighting discriminative regions
+Test:
+Unit test with dummy model verifying CAM shape
+Test with actual model on sample inputs
+Demo: Visual gallery of Grad-CAM explanations for 5 samples per class
+Task 13: 5-Fold Stratified Cross-Validation
+
+Objective: Implement and run 5-fold stratified CV for robust model evaluation
+Implementation:
+Create scripts/cross_validation.py:
+Use sklearn.model_selection.StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+For each fold:
+Create train/val split maintaining class proportions
+Train model from scratch
+Save fold-specific checkpoint and metrics
+Aggregate results across folds:
+Mean ± std for all metrics
+Per-fold confusion matrices
+ROC curves with confidence intervals
+Save summary report to outputs/results/cv_results.json
+Create src/evaluation/cv_analysis.py:
+analyze_cv_results(results_dir) - Aggregate and visualize CV results
+plot_cv_metrics(fold_results) - Box plots for metric distributions
+Test:
+Test fold generation maintains class proportions
+Run 2-fold CV as smoke test (faster iteration)
+Demo: Complete 5-fold CV results with statistical analysis and plots
+Task 14: Streamlit Web Application
+
+Objective: Create interactive web interface for model inference and explanation
+Implementation:
+Create app/app.py:
+Page layout with sidebar navigation
+Home Page: Project overview, model architecture diagram, performance metrics
+Upload Page:
+File uploader for .set EEG files
+Preprocessing preview (show raw EEG, filtered EEG)
+Scalogram generation visualization
+Classification prediction with confidence scores
+Grad-CAM explanation display
+Batch Analysis Page: Upload multiple files, download results as CSV
+About Page: Methodology, dataset info, references
+Create app/model_loader.py:
+load_trained_model(checkpoint_path, device) - Load model with weights
+preprocess_uploaded_eeg(file_path) - Run preprocessing pipeline
+predict_single_scalogram(model, scalogram) - Get prediction
+generate_explanation(model, scalogram) - Get Grad-CAM visualization
+Create app/requirements.txt for Hugging Face deployment
+Add caching with @st.cache_resource for model loading
+Test:
+Test each page loads correctly
+Test file upload with sample .set file
+Verify prediction and explanation generation
+Demo: Screenshot walkthrough of the complete application
+Task 15: Hugging Face Spaces Deployment
+
+Objective: Deploy the Streamlit app to Hugging Face Spaces
+Implementation:
+Create Dockerfile in project root:
+dockerfile
+
+FROM python:3.10-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8501
+CMD ["streamlit", "run", "app/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+Create README.md with Hugging Face metadata:
+markdown
+
+---
+title: Alzheimer's Disease Classification from EEG
+emoji: 🧠
+colorFrom: blue
+colorTo: purple
+sdk: docker
+pinned: false
+---
+Create .dockerignore to exclude unnecessary files
+Create app/requirements.txt with minimal dependencies for inference
+Push model checkpoint to Hugging Face model hub (optional)
+Configure secrets for any API keys if needed
+Test:
+Build Docker image locally and test
+Verify app runs in container
+Test inference with sample data
+Demo: Working public URL on Hugging Face Spaces
+Task 16: Documentation and Final Integration
+
+Objective: Complete documentation and ensure all components work together
+Implementation:
+Update README.md:
+Project overview and objectives
+Installation instructions
+Dataset description
+Model architecture details
+Training and evaluation instructions
+Deployment guide
+API documentation
+Create notebooks/exploratory_analysis.ipynb:
+Dataset exploration and visualization
+Sample scalogram gallery
+Model architecture walkthrough
+Create outputs/results/final_report.md:
+Summary of all experiments
+Best model performance
+Cross-validation results
+Key findings and visualizations
+Final integration test:
+Run complete pipeline from raw data to prediction
+Verify all scripts work end-to-end
+Test:
+Verify all scripts run without errors
+Test README instructions on fresh clone
+Ensure all outputs are reproducible
+Demo: Complete project repository with working end-to-end pipeline
