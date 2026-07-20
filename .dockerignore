@@ -1,0 +1,17 @@
+# Ignore dataset, outputs, and other large files
+dataset/
+outputs/
+*.egg-info/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+notebooks/
+*.set
+*.fdt
+*.log
+*.tmp
+.env
+.agents/

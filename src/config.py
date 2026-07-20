@@ -12,7 +12,7 @@ import json
 # =============================================================================
 # Project Paths
 # =============================================================================
-PROJECT_ROOT = Path("/home/rohith/Documents/MRI")
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_ROOT = PROJECT_ROOT / "dataset"
 DERIVATIVES_DIR = DATA_ROOT / "derivatives"
 PARTICIPANTS_FILE = DATA_ROOT / "participants.tsv"
@@ -57,7 +57,7 @@ class EEGConfig:
     # CWT parameters
     cwt_fmin: float = 0.5  # Minimum frequency for CWT
     cwt_fmax: float = 45.0  # Maximum frequency for CWT
-    cwt_n_freqs: int = 50  # Number of frequency bins
+    cwt_n_freqs: int = 22  # Number of frequency bins (22 sufficient for 224px image)
     wavelet: str = 'morlet'  # Wavelet type
     
     # Scalogram image parameters
@@ -82,11 +82,11 @@ class ModelConfig:
     num_heads: int = 12
     num_layers: int = 4
     mlp_ratio: float = 4.0
-    dropout: float = 0.1
-    
+    dropout: float = 0.3
+
     # Classification head
     num_classes: int = 3  # AD, FTD, CN
-    classifier_dropout: float = 0.5
+    classifier_dropout: float = 0.6
     
     # Class names
     class_names: List[str] = field(default_factory=lambda: ['AD', 'FTD', 'CN'])

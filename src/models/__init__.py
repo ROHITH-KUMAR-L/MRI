@@ -2,7 +2,16 @@
 Model architecture modules including EfficientNet-B3, CBAM, and Transformer components.
 """
 
-# Will be populated as modules are created
-# from .efficientnet_cbam import ...
-# from .transformer import ...
-# from .hybrid_model import ...
+from .efficientnet_cbam import CBAM, ChannelAttention, SpatialAttention
+from .transformer import PatchEmbedding, TransformerEncoder, TransformerBlock
+from .hybrid_model import AlzheimerNet
+
+__all__ = [
+    'CBAM',
+    'ChannelAttention',
+    'SpatialAttention',
+    'PatchEmbedding',
+    'TransformerEncoder',
+    'TransformerBlock',
+    'AlzheimerNet'
+]

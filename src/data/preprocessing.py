@@ -176,41 +176,43 @@ def segment_eeg(
 
 def reject_artifacts_amplitude(
     segments: List[np.ndarray],
-    reject_threshold_uv: float = 100.0,
-    flat_threshold_uv: float = 1.0
+    reject_threshold_uv: float = 300.0,
+    flat_threshold_uv: float = 0.5
 ) -> Tuple[List[np.ndarray], List[int]]:
     """
     Reject segments with amplitude artifacts.
-    
+
     Args:
         segments: List of EEG segments
-        reject_threshold_uv: Peak-to-peak threshold in microvolts (reject above)
+        reject_threshold_uv: Peak-to-peak threshold in microvolts (reject above).
+            Default 300 uV suits preprocessed BIDS EEG data (typical segment
+            PTP ranges 100-250 uV after bandpass filtering).
         flat_threshold_uv: Flat channel threshold in microvolts (reject below)
-        
+
     Returns:
         Tuple of (clean_segments, rejected_indices)
     """
     clean_segments = []
     rejected_indices = []
-    
+
     for i, segment in enumerate(segments):
         # Compute peak-to-peak amplitude per channel
         ptp = segment.max(axis=1) - segment.min(axis=1)
-        
+
         # Check for too high amplitude (artifact)
         if np.any(ptp > reject_threshold_uv * 1e-6):  # Convert uV to V
             rejected_indices.append(i)
             continue
-        
+
         # Check for flat channels
         if np.any(ptp < flat_threshold_uv * 1e-6):
             rejected_indices.append(i)
             continue
-        
+
         clean_segments.append(segment)
-    
+
     logger.info(f"Rejected {len(rejected_indices)}/{len(segments)} segments with amplitude artifacts")
-    
+
     return clean_segments, rejected_indices
 
 
@@ -311,7 +313,7 @@ def full_preprocessing_pipeline(
     raw: Raw,
     window_size: float = None,
     overlap: float = None,
-    reject_artifacts: bool = True,
+    reject_artifacts: bool = False,
     verbose: bool = False
 ) -> List[np.ndarray]:
     """
@@ -327,8 +329,8 @@ def full_preprocessing_pipeline(
     Returns:
         List of preprocessed EEG segments
     """
-    # Apply preprocessing
-    raw_processed = preprocess_pipeline(raw, verbose=verbose)
+    # Apply preprocessing without normalization first (so signal is in Volts)
+    raw_processed = preprocess_pipeline(raw, apply_normalize=False, verbose=verbose)
     
     # Segment the data
     segments = segment_eeg(
@@ -338,11 +340,20 @@ def full_preprocessing_pipeline(
         verbose=verbose
     )
     
-    # Reject artifacts if requested
+    # Reject artifacts on raw/filtered signal
     if reject_artifacts:
         segments, rejected = reject_artifacts_amplitude(segments)
-    
-    return segments
+        
+    # Apply z-score normalization to each clean segment channel-wise
+    normalized_segments = []
+    for seg in segments:
+        mean = seg.mean(axis=1, keepdims=True)
+        std = seg.std(axis=1, keepdims=True)
+        # Avoid division by zero
+        norm_seg = (seg - mean) / (std + 1e-8)
+        normalized_segments.append(norm_seg)
+        
+    return normalized_segments
 
 
 def segment_to_numpy(
@@ -502,6 +513,6 @@ if __name__ == '__main__':
     
     # Test full pipeline
     preprocessor = EEGPreprocessor()
-    segments2, metadata = preprocessor.process_subject_test(raw)
+    segments2 = preprocessor.process(raw)
     print(f"Full pipeline: {len(segments2)} segments")
-    print(f"Metadata: {metadata}")
+    print(f"Segment shape: {segments2[0].shape}")

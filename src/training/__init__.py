@@ -2,7 +2,13 @@
 Training modules including trainer, losses, and metrics.
 """
 
-# Will be populated as modules are created
-# from .trainer import ...
-# from .losses import ...
-# from .metrics import ...
+from .losses import get_weighted_loss
+from .metrics import compute_metrics, compute_confusion_matrix
+from .trainer import Trainer
+
+__all__ = [
+    'get_weighted_loss',
+    'compute_metrics',
+    'compute_confusion_matrix',
+    'Trainer',
+]

@@ -1,1 +1,65 @@
-dataset
+# Dataset (large, must not be committed)
+dataset/
+*.set
+*.fdt
+*.edf
+*.bdf
+
+# Model checkpoints (large)
+*.pth
+*.pt
+
+# Outputs (generated artifacts - too large for git)
+outputs/scalograms/
+outputs/checkpoints/
+outputs/logs/
+outputs/results/
+outputs/*.json
+!outputs/**/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+build/
+dist/
+.eggs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Testing / Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# Logs / Temp
+*.log
+*.tmp
+*.bak
+
+# Hugging Face / Deployment
+.cache/
+.huggingface/
