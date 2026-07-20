@@ -134,7 +134,7 @@ if "Home" in page:
         'Windows (~)': [4320, 2760, 3480]
     }
     import pandas as pd
-    st.dataframe(pd.DataFrame(data), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(data), width="stretch", hide_index=True)
 
 # ─────────────────────────────────────────────────────────────
 # Classify EEG Page
@@ -176,7 +176,7 @@ elif "Classify" in page:
         with col_preview:
             st.subheader("Sample Scalogram")
             sample_img = segment_to_pil(segments[0])
-            st.image(sample_img, caption="CWT Scalogram (first segment)", use_container_width=True)
+            st.image(sample_img, caption="CWT Scalogram (first segment)", width="stretch")
 
         # Prediction
         with st.spinner("Running classification..."):
@@ -217,7 +217,7 @@ elif "Classify" in page:
             import pandas as pd
             df = pd.DataFrame(result['per_segment_probs'])
             df.index = [f"Segment {i+1}" for i in range(len(df))]
-            st.dataframe(df.style.highlight_max(axis=1, color='#2563eb33'), use_container_width=True)
+            st.dataframe(df.style.highlight_max(axis=1, color='#2563eb33'), width="stretch")
 
         # Grad-CAM
         if show_gradcam:
@@ -231,9 +231,9 @@ elif "Classify" in page:
                     )
                     cam_col1, cam_col2 = st.columns(2)
                     with cam_col1:
-                        st.image(sample_img, caption="Original Scalogram", use_container_width=True)
+                        st.image(sample_img, caption="Original Scalogram", width="stretch")
                     with cam_col2:
-                        st.image(overlay, caption="Grad-CAM Overlay (discriminative regions)", use_container_width=True)
+                        st.image(overlay, caption="Grad-CAM Overlay (discriminative regions)", width="stretch")
                     st.info("Warm colors indicate regions most important for the prediction.")
                 except Exception as e:
                     st.warning(f"Grad-CAM failed: {e}")
@@ -285,7 +285,7 @@ elif "Batch" in page:
 
         status.success(f"Processed {len(uploaded_files)} files")
         df = pd.DataFrame(results_list)
-        st.dataframe(df, use_container_width=True)
+        st.dataframe(df, width="stretch")
 
         csv_bytes = df.to_csv(index=False).encode()
         st.download_button(
