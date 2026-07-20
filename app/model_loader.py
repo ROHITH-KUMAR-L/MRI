@@ -27,20 +27,22 @@ logger = get_logger('app.model_loader')
 CLASS_NAMES = ['AD (Alzheimer\'s Disease)', 'FTD (Frontotemporal Dementia)', 'CN (Cognitively Normal)']
 CLASS_SHORT  = ['AD', 'FTD', 'CN']
 
-HF_MODEL_REPO = "rohith-kumar-l/alzheimernet-checkpoint"
+HF_MODEL_REPO = "rohithkumarl/alzheimernet-checkpoint"
 HF_MODEL_FILE = "best_model.pth"
 
 
 def download_model_from_hf(target_path: Path) -> bool:
     """Download model checkpoint from Hugging Face Hub."""
     try:
+        import os
         from huggingface_hub import hf_hub_download
+        token = os.environ.get("HF_TOKEN")
         logger.info(f"Downloading model from Hugging Face: {HF_MODEL_REPO}")
         downloaded = hf_hub_download(
             repo_id=HF_MODEL_REPO,
             filename=HF_MODEL_FILE,
             local_dir=str(target_path.parent),
-            local_dir_use_symlinks=False
+            token=token
         )
         # hf_hub_download may return a cache path; ensure file is at target
         import shutil
