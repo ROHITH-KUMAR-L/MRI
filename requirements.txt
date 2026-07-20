@@ -33,6 +33,9 @@ grad-cam>=1.5.0
 # Progress bars
 tqdm>=4.65.0
 
+# Model download from Hugging Face Hub
+huggingface_hub>=0.20.0
+
 # Web Application
 streamlit>=1.28.0
 

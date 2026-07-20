@@ -27,6 +27,31 @@ logger = get_logger('app.model_loader')
 CLASS_NAMES = ['AD (Alzheimer\'s Disease)', 'FTD (Frontotemporal Dementia)', 'CN (Cognitively Normal)']
 CLASS_SHORT  = ['AD', 'FTD', 'CN']
 
+HF_MODEL_REPO = "rohith-kumar-l/alzheimernet-checkpoint"
+HF_MODEL_FILE = "best_model.pth"
+
+
+def download_model_from_hf(target_path: Path) -> bool:
+    """Download model checkpoint from Hugging Face Hub."""
+    try:
+        from huggingface_hub import hf_hub_download
+        logger.info(f"Downloading model from Hugging Face: {HF_MODEL_REPO}")
+        downloaded = hf_hub_download(
+            repo_id=HF_MODEL_REPO,
+            filename=HF_MODEL_FILE,
+            local_dir=str(target_path.parent),
+            local_dir_use_symlinks=False
+        )
+        # hf_hub_download may return a cache path; ensure file is at target
+        import shutil
+        if Path(downloaded) != target_path:
+            shutil.copy2(downloaded, target_path)
+        logger.info(f"Model downloaded to {target_path}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to download model from HF: {e}")
+        return False
+
 
 @st.cache_resource(show_spinner="Loading model weights...")
 def load_trained_model(
@@ -35,6 +60,7 @@ def load_trained_model(
 ) -> Tuple[nn.Module, str]:
     """
     Load AlzheimerNet with trained weights.
+    Falls back to downloading from Hugging Face Hub if local checkpoint not found.
 
     Args:
         checkpoint_path: Path to .pth checkpoint file. Defaults to outputs/checkpoints/best_model.pth.
@@ -52,12 +78,18 @@ def load_trained_model(
     model = AlzheimerNet(num_classes=3, pretrained=False, dropout=0.5)
 
     ckpt_p = Path(checkpoint_path)
+
+    # Try local file first, then download from Hugging Face Hub
+    if not ckpt_p.exists():
+        logger.warning(f"No checkpoint at {checkpoint_path}, attempting HF download...")
+        download_model_from_hf(ckpt_p)
+
     if ckpt_p.exists():
         checkpoint = torch.load(checkpoint_path, map_location=device)
         model.load_state_dict(checkpoint['model_state_dict'])
         logger.info(f"Loaded checkpoint from {checkpoint_path}")
     else:
-        logger.warning(f"No checkpoint found at {checkpoint_path}. Using untrained model.")
+        logger.error(f"No checkpoint found locally or on HF. Using untrained model.")
 
     model = model.to(device)
     model.eval()
